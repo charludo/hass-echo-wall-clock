@@ -42,6 +42,10 @@ select = [
 [tool.ruff.lint.isort]
 known-first-party = ["echo_wall_clock"]
 
+[tool.ruff.lint.per-file-ignores]
+# dbus-fast reads D-Bus signatures from string annotations ("o", "a{sv}", …).
+"custom_components/echo_wall_clock/bluetooth/bluez.py" = ["F821", "F722"]
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
