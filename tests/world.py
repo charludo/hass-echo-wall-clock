@@ -167,18 +167,18 @@ def install(monkeypatch) -> World:
     return world
 
 
-async def add_entry(hass, options=None, *, loaded=True):
+async def add_entry(hass, options=None, *, loaded=True, address=ADDRESS, title="EchoWallClk0BE"):
     from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 
     entry = ConfigEntry(
         version=1,
         minor_version=1,
         domain="echo_wall_clock",
-        title="EchoWallClk0BE",
-        data={"address": ADDRESS, "adapter": ADAPTER_ADDRESS},
+        title=title,
+        data={"address": address, "adapter": ADAPTER_ADDRESS},
         options=options or {},
         source="user",
-        unique_id=ADDRESS,
+        unique_id=address,
         discovery_keys={},
         subentries_data=None,
     )

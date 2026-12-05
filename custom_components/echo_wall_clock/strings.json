@@ -64,6 +64,13 @@
       "options": {
         "scan": "Look for a new clock"
       }
+    },
+    "kind": {
+      "options": {
+        "timer": "Timer",
+        "alarm": "Alarm",
+        "reminder": "Reminder"
+      }
     }
   },
   "entity": {
@@ -91,6 +98,181 @@
     "switch": {
       "indicator": {
         "name": "Notification indicator"
+      }
+    }
+  },
+  "exceptions": {
+    "no_bluetooth_sockets": {
+      "message": "This Python can't open Bluetooth sockets."
+    },
+    "no_bluez": {
+      "message": "BlueZ isn't reachable: {error}"
+    },
+    "no_clock": {
+      "message": "No Echo Wall Clock is set up."
+    },
+    "which_clock": {
+      "message": "There's more than one clock; choose one."
+    },
+    "unknown_clock": {
+      "message": "{device_id} isn't an Echo Wall Clock."
+    },
+    "unknown_alert": {
+      "message": "There's no alert {alert_id}."
+    },
+    "in_the_past": {
+      "message": "That time has already passed."
+    },
+    "no_change": {
+      "message": "Give a new time, a duration or how much to extend by."
+    },
+    "no_adapter": {
+      "message": "The Bluetooth adapter {adapter} isn't available."
+    }
+  },
+  "services": {
+    "set_timer": {
+      "name": "Set timer",
+      "description": "Starts a timer on the clock's LED ring.",
+      "fields": {
+        "device_id": {
+          "name": "Clock",
+          "description": "Only needed with more than one clock."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long the timer runs."
+        },
+        "alert_id": {
+          "name": "Alert ID",
+          "description": "Your own ID for it (one is made up otherwise). An existing ID is replaced."
+        },
+        "label": {
+          "name": "Label",
+          "description": "A name for it, kept in Home Assistant only."
+        }
+      }
+    },
+    "set_alarm": {
+      "name": "Set alarm",
+      "description": "Sets an alarm on the clock.",
+      "fields": {
+        "device_id": {
+          "name": "Clock",
+          "description": "Only needed with more than one clock."
+        },
+        "at": {
+          "name": "At",
+          "description": "A date and time, or a time of day (the next one)."
+        },
+        "alert_id": {
+          "name": "Alert ID",
+          "description": "Your own ID for it (one is made up otherwise). An existing ID is replaced."
+        },
+        "label": {
+          "name": "Label",
+          "description": "A name for it, kept in Home Assistant only."
+        }
+      }
+    },
+    "set_reminder": {
+      "name": "Set reminder",
+      "description": "Sets a reminder on the clock.",
+      "fields": {
+        "device_id": {
+          "name": "Clock",
+          "description": "Only needed with more than one clock."
+        },
+        "at": {
+          "name": "At",
+          "description": "A date and time, or a time of day (the next one)."
+        },
+        "alert_id": {
+          "name": "Alert ID",
+          "description": "Your own ID for it (one is made up otherwise). An existing ID is replaced."
+        },
+        "label": {
+          "name": "Label",
+          "description": "A name for it, kept in Home Assistant only."
+        }
+      }
+    },
+    "update_alert": {
+      "name": "Change alert",
+      "description": "Moves a timer, alarm or reminder. Moving it into the past cancels it.",
+      "fields": {
+        "device_id": {
+          "name": "Clock",
+          "description": "Only needed with more than one clock."
+        },
+        "alert_id": {
+          "name": "Alert ID",
+          "description": "Which alert."
+        },
+        "at": {
+          "name": "At",
+          "description": "The new time."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Due this long from now."
+        },
+        "extend": {
+          "name": "Extend by",
+          "description": "Later by this much (earlier if negative)."
+        }
+      }
+    },
+    "cancel_alert": {
+      "name": "Cancel alert",
+      "description": "Cancels a timer, alarm or reminder; a ringing one stops.",
+      "fields": {
+        "device_id": {
+          "name": "Clock",
+          "description": "Only needed with more than one clock."
+        },
+        "alert_id": {
+          "name": "Alert ID",
+          "description": "Which alert."
+        }
+      }
+    },
+    "cancel_all": {
+      "name": "Cancel all",
+      "description": "Cancels every alert, or every one of a kind.",
+      "fields": {
+        "device_id": {
+          "name": "Clock",
+          "description": "Only needed with more than one clock."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "Only this kind."
+        }
+      }
+    },
+    "list_alerts": {
+      "name": "List alerts",
+      "description": "The clock's alerts, soonest first.",
+      "fields": {
+        "device_id": {
+          "name": "Clock",
+          "description": "Only needed with more than one clock."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "Only this kind."
+        }
+      }
+    },
+    "sync_time": {
+      "name": "Sync time",
+      "description": "Sends the time now (it's also sent on every connect and every half hour).",
+      "fields": {
+        "device_id": {
+          "name": "Clock",
+          "description": "Only needed with more than one clock."
+        }
       }
     }
   }
