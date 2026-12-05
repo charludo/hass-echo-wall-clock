@@ -184,3 +184,17 @@ def test_other_errors_are_not_a_block(monkeypatch):
     with pytest.raises(OSError) as raised:
         rfcomm._connect(CLOCK, LOCAL)
     assert not isinstance(raised.value, rfcomm.SocketsBlocked)
+
+
+async def test_a_send_that_never_completes_closes_the_link(monkeypatch):
+    monkeypatch.setattr(rfcomm, "SEND_TIMEOUT", 0.05)
+    ours, theirs = socket.socketpair()
+    ours.setblocking(False)
+    link = rfcomm.RfcommLink(ours)
+    receiving = asyncio.ensure_future(link.recv())
+    try:
+        with pytest.raises(TimeoutError):
+            await link.send(bytes(100_000_000))
+        assert await asyncio.wait_for(receiving, 1) == b""
+    finally:
+        theirs.close()

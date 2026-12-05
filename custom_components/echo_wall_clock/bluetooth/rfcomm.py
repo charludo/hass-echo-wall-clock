@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import errno
 import logging
 import socket
@@ -14,6 +15,9 @@ ATTEMPTS = 3
 # encryption is still being set up.
 RETRY_DELAY = 0.3
 IDLE_SECONDS = 2.0
+# A link the controller has lost while BlueZ still reports the clock connected accepts
+# data into its buffer and never drains it: only a deadline ends such a send.
+SEND_TIMEOUT = 10.0
 
 # <linux/bluetooth.h>
 SOL_BLUETOOTH = 274
@@ -56,7 +60,11 @@ class RfcommLink:
         self._idling = self._loop.create_task(self._on_idle())
 
     async def send(self, data: bytes) -> None:
-        await self._loop.sock_sendall(self._sock, data)
+        try:
+            await asyncio.wait_for(self._loop.sock_sendall(self._sock, data), SEND_TIMEOUT)
+        except TimeoutError:
+            self.close()
+            raise
         self._touch()
 
     async def recv(self) -> bytes:
@@ -71,7 +79,11 @@ class RfcommLink:
         if self._idling is not None:
             self._idling.cancel()
             self._idling = None
-        self._sock.close()
+        # A recv still pending on a closed descriptor never wakes: shut the socket down so it
+        # reads EOF, and close the descriptor only after the loop has delivered that.
+        with contextlib.suppress(OSError):
+            self._sock.shutdown(socket.SHUT_RDWR)
+        self._loop.call_later(0, self._sock.close)
 
 
 def _connect(address: str, local: str) -> socket.socket:
