@@ -1,4 +1,5 @@
 import asyncio
+import errno
 import socket
 
 import pytest
@@ -136,3 +137,50 @@ def test_connect_secures_the_link_before_connecting(monkeypatch):
         ("connect", (CLOCK, 4)),
         ("setblocking", False),
     ]
+
+
+@pytest.mark.parametrize("code", [errno.EAFNOSUPPORT, errno.EPERM, errno.EACCES])
+@pytest.mark.parametrize("step", ["socket", "bind"])
+def test_a_blocked_socket_is_told_apart(monkeypatch, code, step):
+    class FakeSocket:
+        def __init__(self, *args):
+            if step == "socket":
+                raise OSError(code, "no")
+
+        def setsockopt(self, *args):
+            pass
+
+        def bind(self, address):
+            raise OSError(code, "no")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(socket, "AF_BLUETOOTH", 31, raising=False)
+    monkeypatch.setattr(socket, "BTPROTO_RFCOMM", 3, raising=False)
+    monkeypatch.setattr(socket, "socket", FakeSocket)
+    with pytest.raises(rfcomm.SocketsBlocked) as raised:
+        rfcomm._connect(CLOCK, LOCAL)
+    assert raised.value.errno == code
+
+
+def test_other_errors_are_not_a_block(monkeypatch):
+    class FakeSocket:
+        def __init__(self, *args):
+            pass
+
+        def setsockopt(self, *args):
+            pass
+
+        def bind(self, address):
+            raise OSError(errno.EADDRINUSE, "taken")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(socket, "AF_BLUETOOTH", 31, raising=False)
+    monkeypatch.setattr(socket, "BTPROTO_RFCOMM", 3, raising=False)
+    monkeypatch.setattr(socket, "socket", FakeSocket)
+    with pytest.raises(OSError) as raised:
+        rfcomm._connect(CLOCK, LOCAL)
+    assert not isinstance(raised.value, rfcomm.SocketsBlocked)

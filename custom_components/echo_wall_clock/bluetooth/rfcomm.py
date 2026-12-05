@@ -1,4 +1,5 @@
 import asyncio
+import errno
 import logging
 import socket
 import struct
@@ -18,6 +19,16 @@ IDLE_SECONDS = 2.0
 SOL_BLUETOOTH = 274
 BT_SECURITY = 4
 BT_SECURITY_MEDIUM = 2  # authenticated link key, encrypted
+
+BLOCKED = {errno.EAFNOSUPPORT, errno.EPERM, errno.EACCES}
+
+
+class SocketsBlocked(OSError):
+    pass
+
+
+def _classified(err: OSError) -> OSError:
+    return SocketsBlocked(err.errno, err.strerror) if err.errno in BLOCKED else err
 
 
 class RfcommLink:
@@ -64,10 +75,16 @@ class RfcommLink:
 
 
 def _connect(address: str, local: str) -> socket.socket:
-    sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
+    try:
+        sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
+    except OSError as err:
+        raise _classified(err) from err
     try:
         sock.setsockopt(SOL_BLUETOOTH, BT_SECURITY, struct.pack("BB", BT_SECURITY_MEDIUM, 0))
-        sock.bind((local, 0))
+        try:
+            sock.bind((local, 0))
+        except OSError as err:
+            raise _classified(err) from err
         sock.settimeout(CONNECT_TIMEOUT)
         sock.connect((address, DATA_CHANNEL))
         sock.setblocking(False)

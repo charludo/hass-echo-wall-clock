@@ -16,7 +16,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .bluetooth.bluez import BluezError
-from .bluetooth.rfcomm import RfcommLink, open_link
+from .bluetooth.rfcomm import RfcommLink, SocketsBlocked, open_link
 from .bluetooth.sniff import request_sniff
 from .const import (
     CONF_ADAPTER,
@@ -33,6 +33,7 @@ from .core.alerts import Alert, ClockState, Kind
 from .core.protocol import GadgetInfo
 from .core.session import WallClock
 from .hub import Hub
+from .issues import BLUETOOTH_SOCKETS_BLOCKED, clear_entry_issues, set_issue
 from .mirror import Mirror
 
 _LOGGER = logging.getLogger(__name__)
@@ -119,6 +120,7 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
         for unsub in [*self._unsubs, *self._timers.values()]:
             unsub()
         self._timers.clear()
+        clear_entry_issues(self.hass, self.config_entry)
         await self._store.async_save(self.wall.state.as_dict())
 
     async def async_options_updated(self) -> None:
@@ -140,6 +142,8 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
                 await self.wall.run_session(self._open_link)
             except OSError as err:
                 _LOGGER.debug("Session with %s ended: %s", self.address, err)
+                if isinstance(err, SocketsBlocked):
+                    set_issue(self.hass, BLUETOOTH_SOCKETS_BLOCKED, True, self.config_entry)
             await asyncio.sleep(SESSION_PAUSE)
             if await self.hub.bluez.is_connected(self.adapter_path, self.address):
                 with contextlib.suppress(TimeoutError):
@@ -148,7 +152,9 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
 
     async def _open_link(self) -> RfcommLink:
         on_idle = partial(request_sniff, self.adapter_path, self.address, self.hub.report_sniff)
-        return await open_link(self.address, self.adapter_address, on_idle)
+        link = await open_link(self.address, self.adapter_address, on_idle)
+        set_issue(self.hass, BLUETOOTH_SOCKETS_BLOCKED, False, self.config_entry)
+        return link
 
     @callback
     def _changed(self) -> None:

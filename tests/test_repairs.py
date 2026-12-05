@@ -1,3 +1,5 @@
+import errno
+
 from homeassistant.helpers import issue_registry as ir
 from world import add_entry, connect, module, until
 
@@ -90,3 +92,38 @@ async def test_the_refusal_issue_goes_when_the_hub_stops(hass, world):
     assert bluez_issue(hass)
     await hub.async_release()
     assert bluez_issue(hass) is None
+
+
+def sockets_issue(hass, entry):
+    return ir.async_get(hass).async_get_issue(
+        "echo_wall_clock", f"bluetooth_sockets_blocked_{entry.entry_id}"
+    )
+
+
+async def test_blocked_sockets_raise_an_issue_until_a_link_opens(hass, world):
+    entry = await add_entry(hass)
+    world.open_errno = errno.EAFNOSUPPORT
+    world.link_up()
+    await until(lambda: sockets_issue(hass, entry))
+    assert sockets_issue(hass, entry).translation_placeholders == {"clock": "EchoWallClk0BE"}
+
+    world.open_errno = 0
+    await until(lambda: not sockets_issue(hass, entry))
+    await until(lambda: entry.runtime_data.connected)
+
+
+async def test_a_refused_link_is_no_blocked_socket(hass, world):
+    entry = await add_entry(hass)
+    world.open_failures = 1000
+    world.link_up()
+    await until(lambda: world.open_failures < 1000)
+    assert not sockets_issue(hass, entry)
+
+
+async def test_the_blocked_sockets_issue_goes_with_the_entry(hass, world):
+    entry = await add_entry(hass)
+    world.open_errno = errno.EPERM
+    world.link_up()
+    await until(lambda: sockets_issue(hass, entry))
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert not sockets_issue(hass, entry)

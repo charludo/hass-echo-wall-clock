@@ -8,6 +8,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN
 from .coordinator import EchoWallClockConfigEntry, EchoWallClockCoordinator, clock_store
 from .hub import HUB, Hub
+from .issues import clear_entry_issues
 from .services import async_setup_services
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
@@ -45,6 +46,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: EchoWallClockConfigEntr
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: EchoWallClockConfigEntry) -> None:
+    clear_entry_issues(hass, entry)
     await clock_store(hass, entry).async_remove()
 
 

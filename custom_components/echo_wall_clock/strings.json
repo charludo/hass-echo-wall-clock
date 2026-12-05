@@ -278,6 +278,10 @@
     }
   },
   "issues": {
+    "bluetooth_sockets_blocked": {
+      "title": "{clock} can't use Bluetooth sockets",
+      "description": "The system refuses Home Assistant Bluetooth sockets, so it can't talk to {clock} although the clock is connected. Home Assistant keeps trying.\n\nContainer: run it with host networking (--network=host). Core: allow AF_BLUETOOTH in the service's RestrictAddressFamilies (or remove the restriction) and make sure the user may open Bluetooth sockets. Home Assistant OS: nothing to change here; check the Bluetooth host service."
+    },
     "bluez_access_denied": {
       "title": "BlueZ refuses access",
       "description": "BlueZ answers, but refuses Home Assistant the Serial Port record the clock looks for, so no clock can connect. Home Assistant keeps trying.\n\nHome Assistant OS: nothing to change here; check the Bluetooth host service. Container: mount the host's D-Bus read-only (-v /run/dbus:/run/dbus:ro) and allow the user Home Assistant runs as to talk to org.bluez in the host's D-Bus policy. Core: the same D-Bus policy entry for the user Home Assistant runs as."

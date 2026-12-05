@@ -48,6 +48,7 @@ class World:
         self.registrations = 0
         self.clock_adapter = ADAPTER
         self.open_failures = 0
+        self.open_errno = 0
         self.fail_pairing = False
         self.bluez: FakeBluez
 
@@ -152,6 +153,8 @@ def install(monkeypatch) -> World:
     monkeypatch.setattr(module("hub"), "REGISTER_RETRY", 0.05)
 
     async def open_link(address, local, on_idle=None):
+        if world.open_errno:
+            raise module("bluetooth.rfcomm").SocketsBlocked(world.open_errno, "blocked")
         if not world.connected.get(address):
             raise ConnectionRefusedError("not linked")
         if world.open_failures:
