@@ -7,7 +7,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.util.hass_dict import HassKey
 
-from .bluetooth.bluez import Bluez, BluezAccessDenied, BluezError, sockets_supported
+from .bluetooth.bluez import Bluez, BluezAccessDenied, BluezError, ProfileTaken, sockets_supported
 from .const import DOMAIN
 from .issues import BLUEZ_ACCESS_DENIED, NO_POWER_SAVING, set_issue
 
@@ -71,6 +71,10 @@ class Hub:
     async def _register_once(self) -> bool:
         try:
             await self.bluez.register_profile()
+        except ProfileTaken as err:
+            _LOGGER.debug("Another program publishes the Serial Port record, retrying: %s", err)
+            set_issue(self.hass, BLUEZ_ACCESS_DENIED, False)
+            return False
         except BluezError as err:
             _LOGGER.warning("Couldn't publish the Serial Port record, retrying: %s", err)
             set_issue(self.hass, BLUEZ_ACCESS_DENIED, isinstance(err, BluezAccessDenied))

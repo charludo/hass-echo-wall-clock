@@ -215,6 +215,7 @@ class Daemon:
         self.paired = paired
         self.fail = fail
         self.error = error
+        self.detail = "no"
         self.calls = []
         client._bus.call = self.call
 
@@ -226,7 +227,7 @@ class Daemon:
                 error_name=self.error,
                 reply_serial=1,
                 signature="s",
-                body=["no"],
+                body=[self.detail],
             )
         body = [Variant("b", self.paired)] if message.member == "Get" else []
         return Message(
@@ -358,3 +359,10 @@ async def test_watch_powered_reports_changes_of_the_adapter(client):
         properties_changed(HCI1, {"Powered": Variant("b", True)}, "org.bluez.Adapter1")
     )
     assert seen == [False]
+
+
+async def test_a_uuid_held_by_another_program_is_not_a_refusal(client):
+    daemon = Daemon(client, fail=("RegisterProfile",), error="org.bluez.Error.NotPermitted")
+    daemon.detail = "UUID already registered"
+    with pytest.raises(bluez.ProfileTaken):
+        await client.register_profile()

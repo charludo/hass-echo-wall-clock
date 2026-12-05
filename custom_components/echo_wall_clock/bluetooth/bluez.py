@@ -36,11 +36,17 @@ class BluezAccessDenied(BluezError):
     pass
 
 
+class ProfileTaken(BluezError):
+    pass
+
+
 class AdapterMissing(BluezError):
     pass
 
 
 REFUSALS = {"org.freedesktop.DBus.Error.AccessDenied", "org.bluez.Error.NotPermitted"}
+# BlueZ answers NotPermitted, not AlreadyExists, when another client holds the UUID.
+TAKEN = "UUID already registered"
 
 
 def sockets_supported() -> bool:
@@ -186,8 +192,14 @@ class Bluez:
         if reply is None:
             raise BluezError(f"{member}: bus closed")
         if reply.message_type == MessageType.ERROR:
-            error = BluezAccessDenied if reply.error_name in REFUSALS else BluezError
-            raise error(f"{member}: {reply.error_name}: {' '.join(map(str, reply.body))}")
+            detail = " ".join(map(str, reply.body))
+            if TAKEN in detail:
+                error = ProfileTaken
+            elif reply.error_name in REFUSALS:
+                error = BluezAccessDenied
+            else:
+                error = BluezError
+            raise error(f"{member}: {reply.error_name}: {detail}")
         return reply.body
 
     async def _objects(self) -> dict[str, dict[str, dict[str, Variant]]]:

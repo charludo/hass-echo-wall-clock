@@ -86,6 +86,16 @@ async def test_another_failure_to_register_raises_no_issue(hass, world):
     await hub.async_release()
 
 
+async def test_a_record_held_by_another_program_raises_no_issue(hass, world):
+    world.register_failures = 2
+    world.register_error = module("bluetooth.bluez").ProfileTaken
+    hub = module("hub").Hub(hass)
+    await hub.async_acquire()
+    assert bluez_issue(hass) is None
+    await until(lambda: world.profile)
+    await hub.async_release()
+
+
 async def test_the_refusal_issue_goes_when_the_hub_stops(hass, world):
     world.register_failures = 1000
     world.register_error = module("bluetooth.bluez").BluezAccessDenied
