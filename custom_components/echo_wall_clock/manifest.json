@@ -2,8 +2,13 @@
   "domain": "echo_wall_clock",
   "name": "Echo Wall Clock",
   "after_dependencies": ["intent", "timer"],
+  "categories": [
+    "productivity_information.calendars_todos",
+    "other_ecosystems"
+  ],
   "codeowners": ["@charludo"],
   "config_flow": true,
+  "connectivity": ["bluetooth"],
   "dependencies": [],
   "documentation": "https://github.com/charludo/hass-echo-wall-clock",
   "integration_type": "device",

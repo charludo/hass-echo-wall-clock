@@ -1,0 +1,6 @@
+{
+  "name": "Echo Wall Clock",
+  "homeassistant": "2026.11.0",
+  "zip_release": true,
+  "filename": "echo_wall_clock.zip"
+}
