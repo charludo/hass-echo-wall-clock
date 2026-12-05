@@ -43,6 +43,8 @@ class World:
         self.paired: list[str] = []
         self.profile = False
         self.register_failures = 0
+        self.register_error = bluez.BluezError
+        self.refuse_bluez = False
         self.registrations = 0
         self.clock_adapter = ADAPTER
         self.open_failures = 0
@@ -94,6 +96,8 @@ class FakeBluez:
         self.closed = True
 
     async def adapters(self):
+        if self.world.refuse_bluez:
+            raise module("bluetooth.bluez").BluezAccessDenied("GetManagedObjects: AccessDenied")
         return list(self.world.adapters)
 
     async def adapter_path(self, address):
@@ -109,6 +113,8 @@ class FakeBluez:
         return [c for c in self.world.in_pairing_mode if c.adapter == adapter]
 
     async def pair(self, adapter, address):
+        if self.world.refuse_bluez:
+            raise module("bluetooth.bluez").BluezAccessDenied("RegisterAgent: AccessDenied")
         if self.world.fail_pairing:
             raise self.world.error("pairing failed")
         self.world.paired.append(address)
@@ -127,7 +133,7 @@ class FakeBluez:
     async def register_profile(self):
         if self.world.register_failures:
             self.world.register_failures -= 1
-            raise self.world.error("ProfileManager1 not ready")
+            raise self.world.register_error("ProfileManager1 not ready")
         await asyncio.sleep(0)
         self.world.registrations += 1
         self.world.profile = True

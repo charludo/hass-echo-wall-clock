@@ -153,3 +153,30 @@ async def test_dismissing_the_flow_cancels_a_running_scan(hass, world, monkeypat
     hass.config_entries.flow.async_abort(result["flow_id"])
     await asyncio.wait_for(cancelled.wait(), 1)
     assert world.bluez.closed
+
+
+async def test_aborts_when_bluez_refuses(hass, world):
+    world.refuse_bluez = True
+    result = await start(hass)
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "bluez_access_denied")
+
+
+async def test_aborts_when_bluez_refuses_the_scan(hass, world, monkeypatch):
+    async def refused(adapter, seconds):
+        raise module("bluetooth.bluez").BluezAccessDenied("StartDiscovery: AccessDenied")
+
+    world.known = []
+    monkeypatch.setattr(world.bluez, "discover", refused)
+    result = await advance(hass, await configure(hass, await start(hass), {}))
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "bluez_access_denied")
+
+
+async def test_aborts_when_bluez_refuses_the_pairing(hass, world, monkeypatch):
+    async def refused(adapter, address):
+        raise module("bluetooth.bluez").BluezAccessDenied("RegisterAgent: AccessDenied")
+
+    world.known = []
+    world.in_pairing_mode = [world.candidate("F8:54:B8:00:00:03")]
+    monkeypatch.setattr(world.bluez, "pair", refused)
+    result = await advance(hass, await configure(hass, await start(hass), {}))
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "bluez_access_denied")

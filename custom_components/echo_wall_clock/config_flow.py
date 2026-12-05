@@ -17,7 +17,14 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
 )
 
-from .bluetooth.bluez import Adapter, Bluez, BluezError, Candidate, sockets_supported
+from .bluetooth.bluez import (
+    Adapter,
+    Bluez,
+    BluezAccessDenied,
+    BluezError,
+    Candidate,
+    sockets_supported,
+)
 from .const import (
     CONF_ADAPTER,
     CONF_ADDRESS,
@@ -102,6 +109,8 @@ class EchoWallClockConfigFlow(ConfigFlow, domain=DOMAIN):
         try:
             await self._bluez.connect()
             self._adapters = [a for a in await self._bluez.adapters() if a.powered]
+        except BluezAccessDenied:
+            return self.async_abort(reason="bluez_access_denied")
         except BluezError:
             return self.async_abort(reason="no_bluez")
         if not self._adapters:
@@ -132,6 +141,8 @@ class EchoWallClockConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self._create()
         try:
             known = await self._bluez.clocks()
+        except BluezAccessDenied:
+            return self.async_abort(reason="bluez_access_denied")
         except BluezError:
             return self.async_abort(reason="no_bluez")
         self._candidates = self._unconfigured(
@@ -161,6 +172,8 @@ class EchoWallClockConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_found(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         try:
             self._candidates = self._unconfigured(self._outcome())
+        except BluezAccessDenied:
+            return self.async_abort(reason="bluez_access_denied")
         except BluezError:
             return self._prepare("scan_failed")
         if not self._candidates:
@@ -188,6 +201,8 @@ class EchoWallClockConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_paired(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         try:
             self._outcome()
+        except BluezAccessDenied:
+            return self.async_abort(reason="bluez_access_denied")
         except BluezError:
             return self._prepare("pair_failed")
         return await self._create()

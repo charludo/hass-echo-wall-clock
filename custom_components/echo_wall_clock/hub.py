@@ -5,17 +5,16 @@ import logging
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.util.hass_dict import HassKey
 
-from .bluetooth.bluez import Bluez, BluezError, sockets_supported
+from .bluetooth.bluez import Bluez, BluezAccessDenied, BluezError, sockets_supported
 from .const import DOMAIN
+from .issues import BLUEZ_ACCESS_DENIED, NO_POWER_SAVING, set_issue
 
 _LOGGER = logging.getLogger(__name__)
 
 # bluetoothd may claim its bus name before ProfileManager1 is ready.
 REGISTER_RETRY = 10.0
-ISSUE_NO_POWER_SAVING = "no_power_saving"
 
 HUB: HassKey[Hub] = HassKey(DOMAIN)
 
@@ -67,13 +66,16 @@ class Hub:
         await self.bluez.unregister_profile()
         self.bluez.close()
         self.report_sniff(True)
+        set_issue(self.hass, BLUEZ_ACCESS_DENIED, False)
 
     async def _register_once(self) -> bool:
         try:
             await self.bluez.register_profile()
         except BluezError as err:
             _LOGGER.warning("Couldn't publish the Serial Port record, retrying: %s", err)
+            set_issue(self.hass, BLUEZ_ACCESS_DENIED, isinstance(err, BluezAccessDenied))
             return False
+        set_issue(self.hass, BLUEZ_ACCESS_DENIED, False)
         return True
 
     def _keep_registering(self, delay: float = 0.0) -> None:
@@ -103,14 +105,4 @@ class Hub:
         if refused == self._sniff_refused:
             return
         self._sniff_refused = refused
-        if works:
-            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_NO_POWER_SAVING)
-        else:
-            ir.async_create_issue(
-                self.hass,
-                DOMAIN,
-                ISSUE_NO_POWER_SAVING,
-                is_fixable=False,
-                severity=ir.IssueSeverity.WARNING,
-                translation_key=ISSUE_NO_POWER_SAVING,
-            )
+        set_issue(self.hass, NO_POWER_SAVING, refused)

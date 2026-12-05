@@ -39,6 +39,7 @@
       "already_configured": "This clock is already set up.",
       "no_bluetooth_sockets": "This Python can't open Bluetooth sockets (built without Bluetooth support).",
       "no_bluez": "BlueZ isn't reachable over the system D-Bus.",
+      "bluez_access_denied": "BlueZ refused Home Assistant access. In a container, mount the host's D-Bus (-v /run/dbus:/run/dbus:ro); with Home Assistant Core, allow its user to talk to org.bluez in the D-Bus policy.",
       "no_adapter": "No powered Bluetooth adapter found."
     }
   },
@@ -277,6 +278,10 @@
     }
   },
   "issues": {
+    "bluez_access_denied": {
+      "title": "BlueZ refuses access",
+      "description": "BlueZ answers, but refuses Home Assistant the Serial Port record the clock looks for, so no clock can connect. Home Assistant keeps trying.\n\nHome Assistant OS: nothing to change here; check the Bluetooth host service. Container: mount the host's D-Bus read-only (-v /run/dbus:/run/dbus:ro) and allow the user Home Assistant runs as to talk to org.bluez in the host's D-Bus policy. Core: the same D-Bus policy entry for the user Home Assistant runs as."
+    },
     "no_power_saving": {
       "title": "The clock can't save power",
       "description": "Home Assistant lacks the CAP_NET_RAW capability, so the link to the clock can't be put into power saving mode. The clock works, but its batteries last about a week instead of months.\n\nHome Assistant OS has this capability. In a container, keep NET_RAW among the capabilities; in a Python venv, give the Home Assistant process CAP_NET_RAW (for example AmbientCapabilities=CAP_NET_RAW in its systemd unit). Then restart Home Assistant."

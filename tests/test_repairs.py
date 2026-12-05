@@ -1,5 +1,5 @@
 from homeassistant.helpers import issue_registry as ir
-from world import add_entry, connect, module
+from world import add_entry, connect, module, until
 
 ISSUE = ("echo_wall_clock", "no_power_saving")
 
@@ -54,3 +54,39 @@ async def test_the_issue_has_texts(hass):
 
     texts = await async_get_translations(hass, "en", "issues", ["echo_wall_clock"])
     assert "CAP_NET_RAW" in texts["component.echo_wall_clock.issues.no_power_saving.description"]
+    assert "org.bluez" in texts["component.echo_wall_clock.issues.bluez_access_denied.description"]
+
+
+def bluez_issue(hass):
+    return ir.async_get(hass).async_get_issue("echo_wall_clock", "bluez_access_denied")
+
+
+async def test_a_refusing_bluez_raises_an_issue_until_the_record_is_published(hass, world):
+    world.register_failures = 2
+    world.register_error = module("bluetooth.bluez").BluezAccessDenied
+    hub = module("hub").Hub(hass)
+    await hub.async_acquire()
+    assert bluez_issue(hass).translation_key == "bluez_access_denied"
+
+    await until(lambda: world.profile)
+    assert bluez_issue(hass) is None
+    await hub.async_release()
+
+
+async def test_another_failure_to_register_raises_no_issue(hass, world):
+    world.register_failures = 1
+    hub = module("hub").Hub(hass)
+    await hub.async_acquire()
+    assert bluez_issue(hass) is None
+    await until(lambda: world.profile)
+    await hub.async_release()
+
+
+async def test_the_refusal_issue_goes_when_the_hub_stops(hass, world):
+    world.register_failures = 1000
+    world.register_error = module("bluetooth.bluez").BluezAccessDenied
+    hub = module("hub").Hub(hass)
+    await hub.async_acquire()
+    assert bluez_issue(hass)
+    await hub.async_release()
+    assert bluez_issue(hass) is None
