@@ -38,6 +38,21 @@
         };
 
         checks = {
+          tests =
+            pkgs.runCommand "echo-wall-clock-tests"
+              {
+                nativeBuildInputs = [ pythonEnv ];
+                src = self;
+              }
+              ''
+                cp -r $src/. ./work
+                chmod -R u+w ./work
+                cd ./work
+                export HOME="$TMPDIR"
+                ${pkgs.lib.getExe' pythonEnv "pytest"} tests/core -v -p no:cacheprovider -o filterwarnings=
+                touch $out
+              '';
+
           lint =
             pkgs.runCommand "echo-wall-clock-lint"
               {
