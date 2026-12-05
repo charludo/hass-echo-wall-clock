@@ -1,11 +1,15 @@
 """Timers from elsewhere appearing on the clock."""
 
+import socket
 from datetime import timedelta
+from types import SimpleNamespace
 
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from test_services import call
-from world import add_entry, until
+from world import add_entry, module, until
 
 PASTA = "timer:timer.pasta"
 
@@ -16,6 +20,20 @@ async def timers(hass) -> None:
         "timer",
         {"timer": {"pasta": {"duration": "00:05:00"}, "tea": {"duration": "00:00:01"}}},
     )
+
+
+async def voice(hass):
+    from homeassistant.auth import auth_manager_from_config
+    from homeassistant.components.intent.const import TIMER_DATA
+
+    hass.auth = await auth_manager_from_config(hass, [], [])
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    http = {"http": {"server_host": "127.0.0.1", "server_port": port}}
+    assert await async_setup_component(hass, "http", http)
+    assert await async_setup_component(hass, "intent", {})
+    return hass.data[TIMER_DATA]
 
 
 async def timer_action(hass, action: str, entity_id: str = "timer.pasta") -> None:
@@ -65,19 +83,132 @@ async def test_running_timers_are_picked_up_at_start(hass, world):
     assert PASTA in alerts(entry)
 
 
+async def test_voice_timers_appear_on_the_clock(hass, world):
+    manager = await voice(hass)
+    told = []
+    manager.register_handler("satellite", lambda event, timer: told.append(event))
+    entry = await add_entry(hass)
+
+    timer_id = manager.start_timer("satellite", None, 5, None, "en", name="pasta")
+    await hass.async_block_till_done()
+    key = f"voice:{timer_id}"
+    assert alerts(entry)[key].label == "pasta"
+    assert close_to(alerts(entry)[key].at, dt_util.now() + timedelta(minutes=5))
+
+    manager.add_time(timer_id, 60)
+    await hass.async_block_till_done()
+    assert close_to(alerts(entry)[key].at, dt_util.now() + timedelta(minutes=6))
+
+    manager.pause_timer(timer_id)
+    await hass.async_block_till_done()
+    assert key not in alerts(entry)
+    manager.unpause_timer(timer_id)
+    await hass.async_block_till_done()
+    assert key in alerts(entry)
+    manager.cancel_timer(timer_id)
+    await hass.async_block_till_done()
+    assert key not in alerts(entry)
+
+    assert told == ["started", "updated", "updated", "updated", "cancelled"]
+
+
+async def test_only_timers_for_the_clocks_room(hass, world):
+    manager = await voice(hass)
+    entry = await add_entry(hass)
+    areas = ar.async_get(hass)
+    kitchen, office = areas.async_create("Kitchen"), areas.async_create("Office")
+    devices = dr.async_get(hass)
+    devices.async_update_device(entry.runtime_data.device_id, area_id=kitchen.id)
+    satellites = {}
+    for area in (kitchen, office):
+        satellite = devices.async_get_or_create(
+            config_entry_id=entry.entry_id, identifiers={("test", area.id)}
+        )
+        devices.async_update_device(satellite.id, area_id=area.id)
+        manager.register_handler(satellite.id, lambda event, timer: None)
+        satellites[area.id] = satellite.id
+
+    here = manager.start_timer(satellites[kitchen.id], None, 5, None, "en")
+    there = manager.start_timer(satellites[office.id], None, 5, None, "en")
+    await hass.async_block_till_done()
+    assert f"voice:{here}" in alerts(entry)
+    assert f"voice:{there}" not in alerts(entry)
+
+
 async def test_mirroring_can_be_turned_off(hass, world):
     await timers(hass)
+    manager = await voice(hass)
+    manager.register_handler("satellite", lambda event, timer: None)
     entry = await add_entry(hass, {"mirror_timers": False, "mirror_voice_timers": False})
 
     await timer_action(hass, "start")
+    manager.start_timer("satellite", None, 5, None, "en")
+    await hass.async_block_till_done()
     assert alerts(entry) == {}
+
+
+async def test_a_failing_mirror_never_reaches_the_satellite(hass, world, monkeypatch):
+    manager = await voice(hass)
+    told = []
+    manager.register_handler("satellite", lambda event, timer: told.append(event))
+    entry = await add_entry(hass)
+
+    def broken(*args):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(entry.runtime_data.mirror, "_voice_changed", broken)
+    await entry.runtime_data.mirror.async_restart()
+    manager.start_timer("satellite", None, 5, None, "en")
+    assert told == ["started"]
+
+
+async def test_the_voice_table_is_wrapped_once(hass, world):
+    manager = await voice(hass)
+    entry = await add_entry(hass)
+    table = manager.handlers
+    await entry.runtime_data.mirror.async_restart()
+    assert manager.handlers is table
+
+
+async def test_a_home_assistant_built_differently_quietly_mirrors_nothing(hass, world):
+    from homeassistant.components.intent.const import TIMER_DATA
+
+    voice_timers = module("mirror").voice_timers
+    assert voice_timers(hass) is None
+    hass.data[TIMER_DATA] = object()
+    assert voice_timers(hass) is None
+    for broken in (
+        SimpleNamespace(handlers=[], timers={}),
+        SimpleNamespace(handlers={}, timers=[]),
+    ):
+        hass.data[TIMER_DATA] = broken
+        assert voice_timers(hass) is None
+    hass.data.pop(TIMER_DATA)
+    entry = await add_entry(hass)
+    assert alerts(entry) == {}
+
+
+async def test_the_home_assistant_internals_mirroring_relies_on(hass, world):
+    from homeassistant.components.intent.timers import TimerEventType
+
+    assert {e.value for e in TimerEventType} == {"started", "updated", "cancelled", "finished"}
+    assert set(module("mirror").ENDED_EVENTS) <= {e.value for e in TimerEventType}
+
+    manager = await voice(hass)
+    seen = []
+    manager.register_handler("satellite", lambda event, timer: seen.append(event))
+    voice_timers = module("mirror").voice_timers(hass)
+    voice_timers.listen(lambda event, timer: seen.append("listener"))
+    manager.start_timer("satellite", None, 5, None, "en")
+    assert seen == ["started", "listener"]
+    assert isinstance(manager.timers, dict)
 
 
 async def test_stale_mirrored_alerts_go_and_others_stay(hass, world):
     entry = await add_entry(hass)
     await call(hass, "set_timer", duration={"minutes": 5}, alert_id="mine")
     await entry.runtime_data.wall.set_alert(
-        "timer", dt_util.now() + timedelta(minutes=5), "timer:timer.lost-in-a-restart"
+        "timer", dt_util.now() + timedelta(minutes=5), "voice:lost-in-a-restart"
     )
 
     await hass.config_entries.async_reload(entry.entry_id)

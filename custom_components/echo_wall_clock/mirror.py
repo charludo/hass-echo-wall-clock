@@ -1,28 +1,49 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.components.timer.const import STATUS_ACTIVE, TimerEntityStateAttribute
 from homeassistant.const import EVENT_STATE_CHANGED
-from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, State, callback
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_MIRROR_TIMERS, DEFAULT_MIRROR_TIMERS
+from .const import (
+    CONF_MIRROR_TIMERS,
+    CONF_MIRROR_VOICE_TIMERS,
+    DEFAULT_MIRROR_TIMERS,
+    DEFAULT_MIRROR_VOICE_TIMERS,
+)
 from .core.alerts import Kind
 
 if TYPE_CHECKING:
+    from homeassistant.components.intent.timers import TimerInfo, TimerManager
+
     from .coordinator import EchoWallClockCoordinator
 
+_LOGGER = logging.getLogger(__name__)
+
 HELPER_PREFIX = "timer:"
-PREFIXES = (HELPER_PREFIX,)
+VOICE_PREFIX = "voice:"
+PREFIXES = (HELPER_PREFIX, VOICE_PREFIX)
+ENDED_EVENTS = ("cancelled", "finished")
 # Timers come as an end time computed from "now"; event latency moves it a little.
 TOLERANCE = timedelta(seconds=2)
 
 type Wanted = tuple[datetime, str | None] | None
+type VoiceListener = Callable[[str, TimerInfo], None]
 
 
 class Mirror:
@@ -43,6 +64,13 @@ class Mirror:
             )
             for state in self.hass.states.async_all("timer"):
                 wanted[HELPER_PREFIX + state.entity_id] = self._from_helper(state)
+        if options.get(CONF_MIRROR_VOICE_TIMERS, DEFAULT_MIRROR_VOICE_TIMERS) and (
+            voice := voice_timers(self.hass)
+        ):
+            self._unsubs.append(voice.listen(self._voice_changed))
+            for timer in voice.manager.timers.values():
+                if not timer.conversation_command:
+                    wanted[VOICE_PREFIX + timer.id] = self._from_voice(timer)
 
         async with self._lock:
             mirrored = [k for k in self.coordinator.wall.state.alerts if k.startswith(PREFIXES)]
@@ -68,6 +96,13 @@ class Mirror:
         self._update(
             HELPER_PREFIX + event.data["entity_id"], self._from_helper(state) if state else None
         )
+
+    @callback
+    def _voice_changed(self, event_type: str, timer: TimerInfo) -> None:
+        if timer.conversation_command:
+            return
+        want = None if event_type in ENDED_EVENTS else self._from_voice(timer)
+        self._update(VOICE_PREFIX + timer.id, want)
 
     @callback
     def _update(self, key: str, want: Wanted) -> None:
@@ -110,7 +145,62 @@ class Mirror:
             return None
         return dt_util.as_local(at), state.name
 
+    def _from_voice(self, timer: TimerInfo) -> Wanted:
+        if not timer.is_active or not self._in_room(timer.area_id):
+            return None
+        return dt_util.now() + timedelta(seconds=timer.seconds_left), timer.name
+
 
 @callback
 def _is_timer_helper(data: EventStateChangedData) -> bool:
     return data["entity_id"].startswith("timer.")
+
+
+class _ListeningHandlers(dict):
+    # HA tells only the satellite that set a voice timer about it, through its
+    # handler in this table, and fires no event. Every handler HA looks up here
+    # also tells our listeners.
+    is_echo_wall_clock = True
+
+    def __init__(self, handlers: dict) -> None:
+        super().__init__(handlers)
+        self.listeners: list[VoiceListener] = []
+
+    def __getitem__(self, device_id: str) -> Callable[[str, TimerInfo], None]:
+        handler = super().__getitem__(device_id)
+
+        def handle(event_type: str, timer: TimerInfo) -> None:
+            handler(event_type, timer)
+            for listener in list(self.listeners):
+                try:
+                    listener(event_type, timer)
+                except Exception:
+                    _LOGGER.exception("Mirroring voice timer %s failed", timer.id)
+
+        return handle
+
+
+class VoiceTimers:
+    def __init__(self, manager: TimerManager, handlers: _ListeningHandlers) -> None:
+        self.manager = manager
+        self.handlers = handlers
+
+    def listen(self, listener: VoiceListener) -> CALLBACK_TYPE:
+        self.handlers.listeners.append(listener)
+        return lambda: self.handlers.listeners.remove(listener)
+
+
+def voice_timers(hass: HomeAssistant) -> VoiceTimers | None:
+    # Private HA structure: if it differs, voice timers are quietly not mirrored.
+    try:
+        from homeassistant.components.intent.const import TIMER_DATA
+    except ImportError:
+        return None
+    manager = hass.data.get(TIMER_DATA)
+    if not isinstance(getattr(manager, "handlers", None), dict) or not isinstance(
+        getattr(manager, "timers", None), dict
+    ):
+        return None
+    if not getattr(manager.handlers, "is_echo_wall_clock", False):
+        manager.handlers = _ListeningHandlers(manager.handlers)
+    return VoiceTimers(manager, manager.handlers)
