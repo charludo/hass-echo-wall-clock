@@ -33,6 +33,7 @@ from .core.alerts import Alert, ClockState, Kind
 from .core.protocol import GadgetInfo
 from .core.session import WallClock
 from .hub import Hub
+from .mirror import Mirror
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,6 +67,7 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
         self._timers: dict[str, CALLBACK_TYPE] = {}
         self._announced: dict[str, datetime] = {}
         self._gadget: GadgetInfo | None = None
+        self.mirror = Mirror(self)
 
     @property
     def ring_for(self) -> timedelta:
@@ -106,8 +108,10 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
         self._serving = self.config_entry.async_create_background_task(
             self.hass, self._serve(), f"{DOMAIN} {self.address}", eager_start=True
         )
+        await self.mirror.async_start()
 
     async def async_stop(self) -> None:
+        self.mirror.stop()
         if self._serving:
             self._serving.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -116,6 +120,10 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
             unsub()
         self._timers.clear()
         await self._store.async_save(self.wall.state.as_dict())
+
+    async def async_options_updated(self) -> None:
+        self.reschedule()
+        await self.mirror.async_restart()
 
     @callback
     def _link_changed(self, up: bool) -> None:

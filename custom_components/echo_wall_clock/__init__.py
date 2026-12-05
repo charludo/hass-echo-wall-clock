@@ -49,4 +49,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: EchoWallClockConfigEntr
 
 
 async def _options_updated(hass: HomeAssistant, entry: EchoWallClockConfigEntry) -> None:
-    entry.runtime_data.reschedule()
+    await entry.runtime_data.async_options_updated()
