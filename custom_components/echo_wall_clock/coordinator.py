@@ -68,6 +68,7 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
         self.address: str = entry.data[CONF_ADDRESS]
         self.adapter_address: str = entry.data[CONF_ADAPTER]
         self.adapter_path = ""
+        self.adapter_powered: bool | None = None
         self.device_id = ""
         self.wall = WallClock(ClockState(), dt_util.now, self._changed)
         self._store = clock_store(hass, entry)
@@ -108,6 +109,7 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
             ) from err
         set_issue(self.hass, ADAPTER_MISSING, False, self.config_entry)
         await self._check_pairing()
+        await self._refresh_powered()
         stored = await self._store.async_load()
         self.wall.state = ClockState.from_dict(stored) if stored else ClockState()
         self._create_device()
@@ -116,6 +118,7 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
         self._unsubs = [
             self.hub.bluez.watch_connected(self.adapter_path, self.address, self._link_changed),
             self.hub.bluez.watch_paired(self.adapter_path, self.address, self._paired_changed),
+            self.hub.bluez.watch_powered(self.adapter_path, self._powered_changed),
             self.hub.bluez.watch_restarts(self._bluetoothd_restarted),
         ]
         self.reschedule()
@@ -146,14 +149,28 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
     def _bluetoothd_restarted(self) -> None:
         self._wake.set()
         self.config_entry.async_create_background_task(
-            self.hass, self._check_pairing_later(), f"{DOMAIN} {self.address} pairing"
+            self.hass, self._recheck_after_restart(), f"{DOMAIN} {self.address} pairing"
         )
 
-    async def _check_pairing_later(self) -> None:
+    async def _recheck_after_restart(self) -> None:
         for number, delay in enumerate(RESTART_CHECKS, 1):
             await asyncio.sleep(delay)
+            await self._refresh_powered()
             if await self._check_pairing(final=number == len(RESTART_CHECKS)):
                 return
+
+    @callback
+    def _powered_changed(self, powered: bool | None) -> None:
+        self.adapter_powered = powered
+        self.async_update_listeners()
+
+    async def _refresh_powered(self) -> None:
+        try:
+            powered = await self.hub.bluez.is_powered(self.adapter_path)
+        except BluezError as err:
+            _LOGGER.debug("Couldn't read whether the adapter is powered: %s", err)
+            powered = None
+        self._powered_changed(powered)
 
     @callback
     def _paired_changed(self, paired: bool) -> None:

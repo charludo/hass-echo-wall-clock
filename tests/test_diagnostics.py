@@ -21,6 +21,7 @@ async def test_diagnostics_show_the_state_without_addresses(hass, world, monkeyp
     }
     assert diagnostics["adapter_path"] == ADAPTER
     assert diagnostics["connected"] is True
+    assert diagnostics["adapter_powered"] is True
     assert diagnostics["can_request_sniff"] is False
     state = diagnostics["state"]
     assert [a["alert_id"] for a in state["alerts"]] == ["wake"]

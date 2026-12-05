@@ -143,14 +143,14 @@ async def test_pairing_registers_the_agent_only_while_pairing(client, monkeypatc
     assert bluez.AGENT_PATH not in bus.exported
 
 
-def properties_changed(path, changed):
+def properties_changed(path, changed, interface="org.bluez.Device1"):
     return Message(
         message_type=MessageType.SIGNAL,
         path=path,
         interface="org.freedesktop.DBus.Properties",
         member="PropertiesChanged",
         signature="sa{sv}as",
-        body=["org.bluez.Device1", changed, []],
+        body=[interface, changed, []],
     )
 
 
@@ -342,3 +342,19 @@ async def test_watch_paired_reports_pairing_changes_of_that_clock(client):
     client._bus.deliver(properties_changed(path, {"Connected": Variant("b", True)}))
     client._bus.deliver(properties_changed(path, {"Paired": Variant("b", True)}))
     assert seen == [False, True]
+
+
+async def test_watch_powered_reports_changes_of_the_adapter(client):
+    seen = []
+    client.watch_powered(HCI0, seen.append)
+    client._bus.deliver(
+        properties_changed(HCI0, {"Powered": Variant("b", False)}, "org.bluez.Adapter1")
+    )
+    client._bus.deliver(
+        properties_changed(HCI0, {"Discovering": Variant("b", True)}, "org.bluez.Adapter1")
+    )
+    client._bus.deliver(properties_changed(HCI0, {"Connected": Variant("b", True)}))
+    client._bus.deliver(
+        properties_changed(HCI1, {"Powered": Variant("b", True)}, "org.bluez.Adapter1")
+    )
+    assert seen == [False]

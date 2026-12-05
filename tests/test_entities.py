@@ -86,3 +86,32 @@ async def test_indicator_and_sync_time(hass, world):
 
     await hass.services.async_call("switch", "turn_off", {"entity_id": INDICATOR}, blocking=True)
     assert clock.names()[-1] == "Notifications/ClearIndicator"
+
+
+async def test_connected_shows_whether_the_adapter_is_powered(hass, world):
+    await add_entry(hass)
+    assert hass.states.get(CONNECTED).attributes["adapter_powered"] is True
+
+    world.set_powered(False)
+    await hass.async_block_till_done()
+    assert hass.states.get(CONNECTED).attributes["adapter_powered"] is False
+
+    world.set_powered(True)
+    await hass.async_block_till_done()
+    assert hass.states.get(CONNECTED).attributes["adapter_powered"] is True
+
+
+async def test_the_power_is_read_again_after_bluetoothd_restarts(hass, world):
+    await add_entry(hass)
+    world.adapters[0].powered = False
+    world.restart_bluetoothd()
+    await until(lambda: hass.states.get(CONNECTED).attributes["adapter_powered"] is False)
+
+
+async def test_an_unreadable_power_state_is_unknown(hass, world, monkeypatch):
+    async def unreadable(adapter):
+        raise world.error("Get: no reply")
+
+    monkeypatch.setattr(world.bluez, "is_powered", unreadable)
+    await add_entry(hass)
+    assert hass.states.get(CONNECTED).attributes["adapter_powered"] is None

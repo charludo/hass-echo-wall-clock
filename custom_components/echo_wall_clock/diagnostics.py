@@ -20,6 +20,7 @@ async def async_get_config_entry_diagnostics(
         {
             "entry": {"data": dict(entry.data), "options": dict(entry.options)},
             "adapter_path": coordinator.adapter_path,
+            "adapter_powered": coordinator.adapter_powered,
             "connected": coordinator.connected,
             "can_request_sniff": await hass.async_add_executor_job(can_request_sniff),
             "state": coordinator.wall.state.as_dict(),

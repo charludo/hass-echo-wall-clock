@@ -24,3 +24,7 @@ class ConnectedSensor(EchoWallClockEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool:
         return self.coordinator.connected
+
+    @property
+    def extra_state_attributes(self) -> dict[str, bool | None]:
+        return {"adapter_powered": self.coordinator.adapter_powered}

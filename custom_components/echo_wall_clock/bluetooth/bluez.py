@@ -310,6 +310,9 @@ class Bluez:
             adapter, "org.bluez.Adapter1", "RemoveDevice", "o", [device_path(adapter, address)]
         )
 
+    async def is_powered(self, adapter: str) -> bool:
+        return bool(await self._get(adapter, "org.bluez.Adapter1", "Powered"))
+
     async def is_connected(self, adapter: str, address: str) -> bool:
         try:
             return bool(
@@ -379,6 +382,9 @@ class Bluez:
         return self._watch_flag(
             device_path(adapter, address), "org.bluez.Device1", "Paired", callback
         )
+
+    def watch_powered(self, adapter: str, callback: Callable[[bool], None]) -> Callable[[], None]:
+        return self._watch_flag(adapter, "org.bluez.Adapter1", "Powered", callback)
 
     def watch_restarts(self, callback: Callable[[], None]) -> Callable[[], None]:
         # A restarted bluetoothd has lost the SPP record and may have missed

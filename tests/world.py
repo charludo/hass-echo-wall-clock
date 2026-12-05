@@ -39,6 +39,8 @@ class World:
         self.watchers: dict[str, list[Callable[[bool], None]]] = {}
         self.restart_watchers: list[Callable[[], None]] = []
         self.pair_watchers: list[Callable[[bool], None]] = []
+
+        self.power_watchers: list[Callable[[bool], None]] = []
         self.clocks: dict = {}
         self.links: list[tuple] = []
         self.paired: list[str] = []
@@ -81,6 +83,11 @@ class World:
         self.known[0].paired = paired
         for callback in list(self.pair_watchers):
             callback(paired)
+
+    def set_powered(self, powered: bool) -> None:
+        self.adapters[0].powered = powered
+        for callback in list(self.power_watchers):
+            callback(powered)
 
     def restart_bluetoothd(self) -> None:
         self.profile = False
@@ -132,6 +139,13 @@ class FakeBluez:
     def watch_paired(self, adapter, address, callback):
         self.world.pair_watchers.append(callback)
         return lambda: self.world.pair_watchers.remove(callback)
+
+    async def is_powered(self, adapter):
+        return next(a.powered for a in self.world.adapters if a.path == adapter)
+
+    def watch_powered(self, adapter, callback):
+        self.world.power_watchers.append(callback)
+        return lambda: self.world.power_watchers.remove(callback)
 
     async def is_connected(self, adapter, address):
         return self.world.connected.get(address, False) and adapter == self.world.clock_adapter
