@@ -278,6 +278,14 @@
     }
   },
   "issues": {
+    "adapter_missing": {
+      "title": "The Bluetooth adapter of {clock} is gone",
+      "description": "The adapter {clock} was paired with isn't there any more, for example because it was replaced. Remove {clock} from Home Assistant and add it again; it is paired with the adapter you choose then."
+    },
+    "clock_not_paired": {
+      "title": "{clock} isn't paired any more",
+      "description": "Bluetooth no longer knows {clock} as a paired device, for example after a restore or after the Bluetooth data was wiped. Remove {clock} from Home Assistant and add it again, with the clock in pairing mode."
+    },
     "bluetooth_sockets_blocked": {
       "title": "{clock} can't use Bluetooth sockets",
       "description": "The system refuses Home Assistant Bluetooth sockets, so it can't talk to {clock} although the clock is connected. Home Assistant keeps trying.\n\nContainer: run it with host networking (--network=host). Core: allow AF_BLUETOOTH in the service's RestrictAddressFamilies (or remove the restriction) and make sure the user may open Bluetooth sockets. Home Assistant OS: nothing to change here; check the Bluetooth host service."

@@ -38,6 +38,7 @@ class World:
         self.connected: dict[str, bool] = {}
         self.watchers: dict[str, list[Callable[[bool], None]]] = {}
         self.restart_watchers: list[Callable[[], None]] = []
+        self.pair_watchers: list[Callable[[bool], None]] = []
         self.clocks: dict = {}
         self.links: list[tuple] = []
         self.paired: list[str] = []
@@ -76,6 +77,11 @@ class World:
         for callback in self.watchers.get(address, []):
             callback(False)
 
+    def set_paired(self, paired: bool) -> None:
+        self.known[0].paired = paired
+        for callback in list(self.pair_watchers):
+            callback(paired)
+
     def restart_bluetoothd(self) -> None:
         self.profile = False
         for callback in list(self.restart_watchers):
@@ -105,7 +111,7 @@ class FakeBluez:
         for adapter in self.world.adapters:
             if adapter.address == address:
                 return adapter.path
-        raise self.world.error(f"no adapter {address}")
+        raise module("bluetooth.bluez").AdapterMissing(f"no adapter {address}")
 
     async def clocks(self):
         return list(self.world.known)
@@ -114,11 +120,18 @@ class FakeBluez:
         return [c for c in self.world.in_pairing_mode if c.adapter == adapter]
 
     async def pair(self, adapter, address):
-        if self.world.refuse_bluez:
-            raise module("bluetooth.bluez").BluezAccessDenied("RegisterAgent: AccessDenied")
         if self.world.fail_pairing:
             raise self.world.error("pairing failed")
         self.world.paired.append(address)
+
+    async def is_paired(self, adapter, address):
+        return any(
+            c.address == address and c.adapter == adapter and c.paired for c in self.world.known
+        )
+
+    def watch_paired(self, adapter, address, callback):
+        self.world.pair_watchers.append(callback)
+        return lambda: self.world.pair_watchers.remove(callback)
 
     async def is_connected(self, adapter, address):
         return self.world.connected.get(address, False) and adapter == self.world.clock_adapter
@@ -168,6 +181,7 @@ def install(monkeypatch) -> World:
     monkeypatch.setattr(coordinator, "open_link", open_link)
     monkeypatch.setattr(coordinator, "SESSION_PAUSE", 0.05)
     monkeypatch.setattr(coordinator, "RECONNECT_DELAY", 0.05)
+    monkeypatch.setattr(coordinator, "RESTART_CHECKS", (0.05, 0.15))
     monkeypatch.setattr(
         coordinator,
         "WallClock",

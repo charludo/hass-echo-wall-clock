@@ -79,7 +79,7 @@ async def test_adapters_resolve_by_address(client, monkeypatch):
     monkeypatch.setattr(client, "_objects", objects)
     assert [a.path for a in await client.adapters()] == [HCI0, HCI1]
     assert await client.adapter_path("00:1a:7d:da:71:02") == HCI1
-    with pytest.raises(bluez.BluezError):
+    with pytest.raises(bluez.AdapterMissing):
         await client.adapter_path("00:00:00:00:00:00")
 
 
@@ -317,3 +317,28 @@ async def test_a_refusal_is_told_apart_from_other_failures(client, error, kind):
     with pytest.raises(bluez.BluezError) as raised:
         await client.register_profile()
     assert type(raised.value) is kind
+
+
+async def test_a_clock_is_paired_only_when_bluez_knows_it_as_paired(client, monkeypatch):
+    objects = {f"{HCI0}/dev_F8_54_B8_9B_20_E6": device(CLOCK, "EchoWallClk0BE", paired=True)}
+
+    async def listed():
+        return objects
+
+    monkeypatch.setattr(client, "_objects", listed)
+    assert await client.is_paired(HCI0, CLOCK)
+    assert not await client.is_paired(HCI1, CLOCK)
+    objects.clear()
+    assert not await client.is_paired(HCI0, CLOCK)
+    objects[f"{HCI0}/dev_F8_54_B8_9B_20_E6"] = device(CLOCK, "EchoWallClk0BE")
+    assert not await client.is_paired(HCI0, CLOCK)
+
+
+async def test_watch_paired_reports_pairing_changes_of_that_clock(client):
+    seen = []
+    client.watch_paired(HCI0, CLOCK, seen.append)
+    path = bluez.device_path(HCI0, CLOCK)
+    client._bus.deliver(properties_changed(path, {"Paired": Variant("b", False)}))
+    client._bus.deliver(properties_changed(path, {"Connected": Variant("b", True)}))
+    client._bus.deliver(properties_changed(path, {"Paired": Variant("b", True)}))
+    assert seen == [False, True]

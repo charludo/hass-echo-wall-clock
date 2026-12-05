@@ -9,7 +9,9 @@ from .const import DOMAIN
 NO_POWER_SAVING = "no_power_saving"
 BLUEZ_ACCESS_DENIED = "bluez_access_denied"
 BLUETOOTH_SOCKETS_BLOCKED = "bluetooth_sockets_blocked"
-ENTRY_ISSUES = (BLUETOOTH_SOCKETS_BLOCKED,)
+ADAPTER_MISSING = "adapter_missing"
+CLOCK_NOT_PAIRED = "clock_not_paired"
+ENTRY_ISSUES = (BLUETOOTH_SOCKETS_BLOCKED, ADAPTER_MISSING, CLOCK_NOT_PAIRED)
 
 
 def _issue_id(key: str, entry: ConfigEntry | None) -> str:

@@ -36,6 +36,10 @@ class BluezAccessDenied(BluezError):
     pass
 
 
+class AdapterMissing(BluezError):
+    pass
+
+
 REFUSALS = {"org.freedesktop.DBus.Error.AccessDenied", "org.bluez.Error.NotPermitted"}
 
 
@@ -229,7 +233,7 @@ class Bluez:
         for adapter in await self.adapters():
             if adapter.address.upper() == address.upper():
                 return adapter.path
-        raise BluezError(f"no adapter {address}")
+        raise AdapterMissing(f"no adapter {address}")
 
     async def clocks(self) -> list[Candidate]:
         found = []
@@ -251,6 +255,11 @@ class Bluez:
                 )
             )
         return sorted(found, key=lambda c: c.address)
+
+    async def is_paired(self, adapter: str, address: str) -> bool:
+        device = (await self._objects()).get(device_path(adapter, address), {})
+        props = device.get("org.bluez.Device1", {})
+        return props.get("Paired", Variant("b", False)).value
 
     async def discover(self, adapter: str, seconds: float) -> list[Candidate]:
         await self._call(
@@ -334,10 +343,9 @@ class Bluez:
         except (BluezError, OSError, EOFError) as err:
             _LOGGER.debug("%s: %s", member, err)
 
-    def watch_connected(
-        self, adapter: str, address: str, callback: Callable[[bool], None]
+    def _watch_flag(
+        self, path: str, interface: str, name: str, callback: Callable[[bool], None]
     ) -> Callable[[], None]:
-        path = device_path(adapter, address)
         rule = (
             "type='signal',sender='org.bluez',interface='org.freedesktop.DBus.Properties',"
             f"member='PropertiesChanged',path='{path}'"
@@ -349,14 +357,28 @@ class Bluez:
                 or message.path != path
                 or message.member != "PropertiesChanged"
                 or not message.body
-                or message.body[0] != "org.bluez.Device1"
+                or message.body[0] != interface
             ):
                 return
             changed = message.body[1]
-            if "Connected" in changed:
-                callback(bool(changed["Connected"].value))
+            if name in changed:
+                callback(bool(changed[name].value))
 
         return self._watch(rule, handler)
+
+    def watch_connected(
+        self, adapter: str, address: str, callback: Callable[[bool], None]
+    ) -> Callable[[], None]:
+        return self._watch_flag(
+            device_path(adapter, address), "org.bluez.Device1", "Connected", callback
+        )
+
+    def watch_paired(
+        self, adapter: str, address: str, callback: Callable[[bool], None]
+    ) -> Callable[[], None]:
+        return self._watch_flag(
+            device_path(adapter, address), "org.bluez.Device1", "Paired", callback
+        )
 
     def watch_restarts(self, callback: Callable[[], None]) -> Callable[[], None]:
         # A restarted bluetoothd has lost the SPP record and may have missed

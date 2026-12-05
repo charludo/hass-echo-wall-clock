@@ -15,7 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .bluetooth.bluez import BluezError
+from .bluetooth.bluez import AdapterMissing, BluezError
 from .bluetooth.rfcomm import RfcommLink, SocketsBlocked, open_link
 from .bluetooth.sniff import request_sniff
 from .const import (
@@ -33,7 +33,13 @@ from .core.alerts import Alert, ClockState, Kind
 from .core.protocol import GadgetInfo
 from .core.session import WallClock
 from .hub import Hub
-from .issues import BLUETOOTH_SOCKETS_BLOCKED, clear_entry_issues, set_issue
+from .issues import (
+    ADAPTER_MISSING,
+    BLUETOOTH_SOCKETS_BLOCKED,
+    CLOCK_NOT_PAIRED,
+    clear_entry_issues,
+    set_issue,
+)
 from .mirror import Mirror
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,6 +48,9 @@ _LOGGER = logging.getLogger(__name__)
 SESSION_PAUSE = 1.0
 # A clock BlueZ still reports connected after its session ended (or failed to open) is tried again.
 RECONNECT_DELAY = 30.0
+# bluetoothd claims its bus name before it has loaded the paired devices: only an unpaired
+# clock that is still missing at the last check is reported.
+RESTART_CHECKS = (5.0, 30.0)
 
 type EchoWallClockConfigEntry = ConfigEntry[EchoWallClockCoordinator]
 
@@ -89,11 +98,16 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
         try:
             self.adapter_path = await self.hub.bluez.adapter_path(self.adapter_address)
         except BluezError as err:
+            set_issue(
+                self.hass, ADAPTER_MISSING, isinstance(err, AdapterMissing), self.config_entry
+            )
             raise ConfigEntryNotReady(
                 translation_domain=DOMAIN,
                 translation_key="no_adapter",
                 translation_placeholders={"adapter": self.adapter_address},
             ) from err
+        set_issue(self.hass, ADAPTER_MISSING, False, self.config_entry)
+        await self._check_pairing()
         stored = await self._store.async_load()
         self.wall.state = ClockState.from_dict(stored) if stored else ClockState()
         self._create_device()
@@ -101,7 +115,8 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
             self._fire(EVENT_ALERT_ENDED, alert, EndReason.EXPIRED)
         self._unsubs = [
             self.hub.bluez.watch_connected(self.adapter_path, self.address, self._link_changed),
-            self.hub.bluez.watch_restarts(self._wake.set),
+            self.hub.bluez.watch_paired(self.adapter_path, self.address, self._paired_changed),
+            self.hub.bluez.watch_restarts(self._bluetoothd_restarted),
         ]
         self.reschedule()
         self.async_set_updated_data(self.wall.state)
@@ -126,6 +141,33 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
     async def async_options_updated(self) -> None:
         self.reschedule()
         await self.mirror.async_restart()
+
+    @callback
+    def _bluetoothd_restarted(self) -> None:
+        self._wake.set()
+        self.config_entry.async_create_background_task(
+            self.hass, self._check_pairing_later(), f"{DOMAIN} {self.address} pairing"
+        )
+
+    async def _check_pairing_later(self) -> None:
+        for number, delay in enumerate(RESTART_CHECKS, 1):
+            await asyncio.sleep(delay)
+            if await self._check_pairing(final=number == len(RESTART_CHECKS)):
+                return
+
+    @callback
+    def _paired_changed(self, paired: bool) -> None:
+        set_issue(self.hass, CLOCK_NOT_PAIRED, not paired, self.config_entry)
+
+    async def _check_pairing(self, final: bool = True) -> bool:
+        try:
+            paired = await self.hub.bluez.is_paired(self.adapter_path, self.address)
+        except BluezError as err:
+            _LOGGER.debug("Couldn't check the pairing with %s: %s", self.address, err)
+            return False
+        if paired or final:
+            self._paired_changed(paired)
+        return paired
 
     @callback
     def _link_changed(self, up: bool) -> None:
