@@ -5,6 +5,7 @@ import logging
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.util.hass_dict import HassKey
 
 from .bluetooth.bluez import Bluez, BluezError, sockets_supported
@@ -14,6 +15,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # bluetoothd may claim its bus name before ProfileManager1 is ready.
 REGISTER_RETRY = 10.0
+ISSUE_NO_POWER_SAVING = "no_power_saving"
 
 HUB: HassKey[Hub] = HassKey(DOMAIN)
 
@@ -26,6 +28,7 @@ class Hub:
         self._users = 0
         self._unwatch: CALLBACK_TYPE | None = None
         self._registration: asyncio.Task | None = None
+        self._sniff_refused = False
 
     async def async_acquire(self) -> None:
         async with self._lock:
@@ -63,6 +66,7 @@ class Hub:
             self._unwatch = None
         await self.bluez.unregister_profile()
         self.bluez.close()
+        self.report_sniff(True)
 
     async def _register_once(self) -> bool:
         try:
@@ -92,3 +96,21 @@ class Hub:
         if self._registration:
             self._registration.cancel()
             self._registration = None
+
+    @callback
+    def report_sniff(self, works: bool) -> None:
+        refused = not works
+        if refused == self._sniff_refused:
+            return
+        self._sniff_refused = refused
+        if works:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_NO_POWER_SAVING)
+        else:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                ISSUE_NO_POWER_SAVING,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_NO_POWER_SAVING,
+            )

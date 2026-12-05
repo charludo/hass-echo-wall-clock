@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from .bluetooth.bluez import BluezError
 from .bluetooth.rfcomm import RfcommLink, open_link
+from .bluetooth.sniff import request_sniff
 from .const import (
     CONF_ADAPTER,
     CONF_ADDRESS,
@@ -138,7 +139,8 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
                 self._wake.set()
 
     async def _open_link(self) -> RfcommLink:
-        return await open_link(self.address, self.adapter_address)
+        on_idle = partial(request_sniff, self.adapter_path, self.address, self.hub.report_sniff)
+        return await open_link(self.address, self.adapter_address, on_idle)
 
     @callback
     def _changed(self) -> None:

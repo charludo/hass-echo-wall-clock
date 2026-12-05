@@ -275,5 +275,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "no_power_saving": {
+      "title": "The clock can't save power",
+      "description": "Home Assistant lacks the CAP_NET_RAW capability, so the link to the clock can't be put into power saving mode. The clock works, but its batteries last about a week instead of months.\n\nHome Assistant OS has this capability. In a container, keep NET_RAW among the capabilities; in a Python venv, give the Home Assistant process CAP_NET_RAW (for example AmbientCapabilities=CAP_NET_RAW in its systemd unit). Then restart Home Assistant."
+    }
   }
 }

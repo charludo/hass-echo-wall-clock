@@ -1,0 +1,56 @@
+from homeassistant.helpers import issue_registry as ir
+from world import add_entry, connect, module
+
+ISSUE = ("echo_wall_clock", "no_power_saving")
+
+
+def raised(hass) -> bool:
+    return ir.async_get(hass).async_get_issue(*ISSUE) is not None
+
+
+async def test_a_refused_sniff_raises_an_issue_and_a_working_one_removes_it(
+    hass, world, monkeypatch
+):
+    refuse = True
+
+    def request(adapter, address):
+        if refuse:
+            raise PermissionError
+
+    monkeypatch.setattr(module("bluetooth.sniff"), "_request_sniff", request)
+    await add_entry(hass)
+    await connect(hass, world)
+    assert not raised(hass)
+
+    await world.go_idle()
+    assert raised(hass)
+    issue = ir.async_get(hass).async_get_issue(*ISSUE)
+    assert (issue.translation_key, issue.is_fixable) == ("no_power_saving", False)
+
+    await world.go_idle()
+    assert raised(hass)
+
+    refuse = False
+    await world.go_idle()
+    assert not raised(hass)
+
+
+async def test_the_issue_goes_with_the_last_clock(hass, world, monkeypatch):
+    def refuse(adapter, address):
+        raise PermissionError
+
+    monkeypatch.setattr(module("bluetooth.sniff"), "_request_sniff", refuse)
+    entry = await add_entry(hass)
+    await connect(hass, world)
+    await world.go_idle()
+    assert raised(hass)
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert not raised(hass)
+
+
+async def test_the_issue_has_texts(hass):
+    from homeassistant.helpers.translation import async_get_translations
+
+    texts = await async_get_translations(hass, "en", "issues", ["echo_wall_clock"])
+    assert "CAP_NET_RAW" in texts["component.echo_wall_clock.issues.no_power_saving.description"]
