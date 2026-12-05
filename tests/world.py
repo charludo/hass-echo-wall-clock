@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 from collections.abc import Callable
+from functools import partial
 
 import standin
 
@@ -43,6 +44,8 @@ class World:
         self.profile = False
         self.register_failures = 0
         self.registrations = 0
+        self.clock_adapter = ADAPTER
+        self.open_failures = 0
         self.fail_pairing = False
         self.bluez: FakeBluez
 
@@ -59,10 +62,14 @@ class World:
         for callback in self.watchers.get(address, []):
             callback(True)
 
+    def drop_links(self, address: str = ADDRESS) -> None:
+        for linked, link, _ in self.links:
+            if linked == address:
+                link.drop()
+
     def link_down(self, address: str = ADDRESS) -> None:
         self.connected[address] = False
-        for link in self.clock(address).links:
-            link.drop()
+        self.drop_links(address)
         for callback in self.watchers.get(address, []):
             callback(False)
 
@@ -72,8 +79,7 @@ class World:
             callback()
 
     async def go_idle(self) -> None:
-        _, on_idle = self.links[-1]
-        await on_idle()
+        await self.links[-1][2]()
 
 
 class FakeBluez:
@@ -108,7 +114,7 @@ class FakeBluez:
         self.world.paired.append(address)
 
     async def is_connected(self, adapter, address):
-        return self.world.connected.get(address, False)
+        return self.world.connected.get(address, False) and adapter == self.world.clock_adapter
 
     def watch_connected(self, adapter, address, callback):
         self.world.watchers.setdefault(address, []).append(callback)
@@ -138,4 +144,60 @@ def install(monkeypatch) -> World:
         monkeypatch.setattr(module(name), "Bluez", lambda: fake)
         monkeypatch.setattr(module(name), "sockets_supported", lambda: True)
     monkeypatch.setattr(module("hub"), "REGISTER_RETRY", 0.05)
+
+    async def open_link(address, local, on_idle=None):
+        if not world.connected.get(address):
+            raise ConnectionRefusedError("not linked")
+        if world.open_failures:
+            world.open_failures -= 1
+            raise ConnectionResetError("reset while setting up encryption")
+        link = world.clock(address).link()
+        world.links.append((address, link, on_idle))
+        return link
+
+    coordinator = module("coordinator")
+    monkeypatch.setattr(coordinator, "open_link", open_link)
+    monkeypatch.setattr(coordinator, "SESSION_PAUSE", 0.05)
+    monkeypatch.setattr(coordinator, "RECONNECT_DELAY", 0.05)
+    monkeypatch.setattr(
+        coordinator,
+        "WallClock",
+        partial(module("core.session").WallClock, settle=0, discover_timeout=0.3),
+    )
     return world
+
+
+async def add_entry(hass, options=None, *, loaded=True):
+    from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+
+    entry = ConfigEntry(
+        version=1,
+        minor_version=1,
+        domain="echo_wall_clock",
+        title="EchoWallClk0BE",
+        data={"address": ADDRESS, "adapter": ADAPTER_ADDRESS},
+        options=options or {},
+        source="user",
+        unique_id=ADDRESS,
+        discovery_keys={},
+        subentries_data=None,
+    )
+    await hass.config_entries.async_add(entry)
+    await hass.async_block_till_done()
+    if loaded:
+        assert entry.state is ConfigEntryState.LOADED
+    return entry
+
+
+async def connect(hass, world):
+    world.link_up()
+    clock = world.clock()
+    await until(lambda: "Notifications/ClearIndicator" in clock.names())
+    await hass.async_block_till_done()
+    return clock
+
+
+def events(hass, name):
+    seen = []
+    hass.bus.async_listen(f"echo_wall_clock_{name}", lambda e: seen.append(e.data))
+    return seen
