@@ -134,7 +134,7 @@ def install(monkeypatch) -> World:
     standin.share_core("custom_components.echo_wall_clock")
     world = World()
     fake = world.bluez = FakeBluez(world)
-    for name in ("hub",):
+    for name in ("hub", "config_flow"):
         monkeypatch.setattr(module(name), "Bluez", lambda: fake)
         monkeypatch.setattr(module(name), "sockets_supported", lambda: True)
     monkeypatch.setattr(module("hub"), "REGISTER_RETRY", 0.05)

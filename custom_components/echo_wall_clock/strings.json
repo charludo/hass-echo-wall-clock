@@ -1,0 +1,69 @@
+{
+  "config": {
+    "step": {
+      "adapter": {
+        "title": "Bluetooth adapter",
+        "description": "Which Bluetooth adapter should talk to the clock? It needs Classic Bluetooth and to be within range of the clock.",
+        "data": {
+          "adapter": "Adapter"
+        }
+      },
+      "known": {
+        "title": "Choose a clock",
+        "description": "These clocks are already paired with this adapter.",
+        "data": {
+          "address": "Clock"
+        }
+      },
+      "prepare": {
+        "title": "Put the clock into pairing mode",
+        "description": "Remove the clock from the Alexa app (or switch off its Echo), then put it into pairing mode (see its manual). Keep it close to the Bluetooth adapter and continue: Home Assistant looks for it for 20 seconds."
+      },
+      "pick": {
+        "title": "Choose a clock",
+        "data": {
+          "address": "Clock"
+        }
+      }
+    },
+    "progress": {
+      "scan": "Looking for clocks in pairing mode…",
+      "pair": "Pairing…"
+    },
+    "error": {
+      "none_found": "No clock in pairing mode was found. Check that it's in pairing mode and close by, then try again.",
+      "scan_failed": "Looking for clocks failed. Is the Bluetooth adapter working?",
+      "pair_failed": "Pairing failed. Put the clock into pairing mode again and retry."
+    },
+    "abort": {
+      "already_configured": "This clock is already set up.",
+      "no_bluetooth_sockets": "This Python can't open Bluetooth sockets (built without Bluetooth support).",
+      "no_bluez": "BlueZ isn't reachable over the system D-Bus.",
+      "no_adapter": "No powered Bluetooth adapter found."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Echo Wall Clock",
+        "data": {
+          "ring_for": "Ring for",
+          "mirror_timers": "Show timer helpers",
+          "mirror_voice_timers": "Show voice timers"
+        },
+        "data_description": {
+          "ring_for": "How long a due alert keeps ringing on the clock before it's cancelled.",
+          "mirror_timers": "Running timer helpers (timer.*) appear on the clock. If the clock has an area, only timers in that area or without one.",
+          "mirror_voice_timers": "Timers set by voice through Assist appear on the clock, those set on a satellite in the clock's area or anywhere if the clock has no area. Uses Home Assistant internals, so an update can break it."
+        }
+      }
+    }
+  },
+  "selector": {
+    "known": {
+      "options": {
+        "scan": "Look for a new clock"
+      }
+    }
+  }
+}
