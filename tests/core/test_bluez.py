@@ -211,9 +211,10 @@ async def test_profile_is_registered_again_after_a_restart(client):
 
 
 class Daemon:
-    def __init__(self, client, paired=True, fail=()):
+    def __init__(self, client, paired=True, fail=(), error="org.bluez.Error.Failed"):
         self.paired = paired
         self.fail = fail
+        self.error = error
         self.calls = []
         client._bus.call = self.call
 
@@ -222,7 +223,7 @@ class Daemon:
         if message.member in self.fail:
             return Message(
                 message_type=MessageType.ERROR,
-                error_name="org.bluez.Error.Failed",
+                error_name=self.error,
                 reply_serial=1,
                 signature="s",
                 body=["no"],
@@ -301,3 +302,18 @@ async def test_closed_bus_leaves_no_unretrieved_exception(client):
 
     client._bus.call = gone
     await client._match("AddMatch", "rule")
+
+
+@pytest.mark.parametrize(
+    ("error", "kind"),
+    [
+        ("org.freedesktop.DBus.Error.AccessDenied", bluez.BluezAccessDenied),
+        ("org.bluez.Error.NotPermitted", bluez.BluezAccessDenied),
+        ("org.bluez.Error.Failed", bluez.BluezError),
+    ],
+)
+async def test_a_refusal_is_told_apart_from_other_failures(client, error, kind):
+    Daemon(client, fail=("RegisterProfile",), error=error)
+    with pytest.raises(bluez.BluezError) as raised:
+        await client.register_profile()
+    assert type(raised.value) is kind

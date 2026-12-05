@@ -32,6 +32,13 @@ class BluezError(Exception):
     pass
 
 
+class BluezAccessDenied(BluezError):
+    pass
+
+
+REFUSALS = {"org.freedesktop.DBus.Error.AccessDenied", "org.bluez.Error.NotPermitted"}
+
+
 def sockets_supported() -> bool:
     return hasattr(socket, "AF_BLUETOOTH") and hasattr(socket, "BTPROTO_RFCOMM")
 
@@ -175,7 +182,8 @@ class Bluez:
         if reply is None:
             raise BluezError(f"{member}: bus closed")
         if reply.message_type == MessageType.ERROR:
-            raise BluezError(f"{member}: {reply.error_name}: {' '.join(map(str, reply.body))}")
+            error = BluezAccessDenied if reply.error_name in REFUSALS else BluezError
+            raise error(f"{member}: {reply.error_name}: {' '.join(map(str, reply.body))}")
         return reply.body
 
     async def _objects(self) -> dict[str, dict[str, dict[str, Variant]]]:
