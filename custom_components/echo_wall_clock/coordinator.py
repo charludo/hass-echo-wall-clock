@@ -190,6 +190,8 @@ class EchoWallClockCoordinator(DataUpdateCoordinator[ClockState]):
     def _link_changed(self, up: bool) -> None:
         if up:
             self._wake.set()
+        else:
+            self.wall.disconnect()
 
     async def _serve(self) -> None:
         while True:

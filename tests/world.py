@@ -73,11 +73,14 @@ class World:
             if linked == address:
                 link.drop()
 
-    def link_down(self, address: str = ADDRESS) -> None:
+    def report_disconnected(self, address: str = ADDRESS) -> None:
         self.connected[address] = False
-        self.drop_links(address)
         for callback in self.watchers.get(address, []):
             callback(False)
+
+    def link_down(self, address: str = ADDRESS) -> None:
+        self.drop_links(address)
+        self.report_disconnected(address)
 
     def set_paired(self, paired: bool) -> None:
         self.known[0].paired = paired

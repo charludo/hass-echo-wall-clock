@@ -30,6 +30,14 @@ async def test_connects_when_the_clock_comes_and_updates_the_device(hass, world)
     await connect(hass, world)
 
 
+async def test_the_session_ends_when_bluez_reports_the_clock_disconnected(hass, world):
+    entry = await add_entry(hass)
+    await connect(hass, world)
+    world.report_disconnected()
+    await until(lambda: not entry.runtime_data.connected)
+    assert world.links[0][1].closed
+
+
 async def test_a_clock_that_is_already_connected_is_picked_up_at_start(hass, world):
     world.connected[ADDRESS] = True
     entry = await add_entry(hass)

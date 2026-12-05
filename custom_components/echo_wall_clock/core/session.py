@@ -116,6 +116,10 @@ class WallClock:
             self._changed()
         return gone
 
+    def disconnect(self) -> None:
+        if self._link is not None:
+            self._link.close()
+
     async def run_session(self, open_link: Opener) -> None:
         link = await open_link()
         self._framer = Framer()
