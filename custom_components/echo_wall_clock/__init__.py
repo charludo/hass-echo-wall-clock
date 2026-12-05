@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
@@ -7,6 +8,8 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN
 from .coordinator import EchoWallClockConfigEntry, EchoWallClockCoordinator, clock_store
 from .hub import HUB, Hub
+
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -26,11 +29,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: EchoWallClockConfigEntry
         await hub.async_release()
         raise
     entry.runtime_data = coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_options_updated))
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: EchoWallClockConfigEntry) -> bool:
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
     await entry.runtime_data.async_stop()
     await entry.runtime_data.hub.async_release()
     return True

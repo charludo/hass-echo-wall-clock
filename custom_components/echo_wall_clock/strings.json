@@ -65,5 +65,33 @@
         "scan": "Look for a new clock"
       }
     }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connected": {
+        "name": "Connected"
+      }
+    },
+    "button": {
+      "sync_time": {
+        "name": "Sync time"
+      }
+    },
+    "sensor": {
+      "next_timer": {
+        "name": "Next timer"
+      },
+      "next_alarm": {
+        "name": "Next alarm"
+      },
+      "next_reminder": {
+        "name": "Next reminder"
+      }
+    },
+    "switch": {
+      "indicator": {
+        "name": "Notification indicator"
+      }
+    }
   }
 }

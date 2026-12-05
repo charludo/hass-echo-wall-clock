@@ -1,0 +1,36 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "connected": {
+        "default": "mdi:bluetooth-off",
+        "state": {
+          "on": "mdi:bluetooth-connect"
+        }
+      }
+    },
+    "button": {
+      "sync_time": {
+        "default": "mdi:clock-check-outline"
+      }
+    },
+    "sensor": {
+      "next_timer": {
+        "default": "mdi:timer-outline"
+      },
+      "next_alarm": {
+        "default": "mdi:alarm"
+      },
+      "next_reminder": {
+        "default": "mdi:bell-ring-outline"
+      }
+    },
+    "switch": {
+      "indicator": {
+        "default": "mdi:bell-outline",
+        "state": {
+          "on": "mdi:bell-badge"
+        }
+      }
+    }
+  }
+}
