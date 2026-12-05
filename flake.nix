@@ -49,7 +49,7 @@
                 chmod -R u+w ./work
                 cd ./work
                 export HOME="$TMPDIR"
-                ${pkgs.lib.getExe' pythonEnv "pytest"} tests/core -v -p no:cacheprovider -o filterwarnings=
+                ${pkgs.lib.getExe' pythonEnv "pytest"} tests -v -p no:cacheprovider -o filterwarnings=
                 touch $out
               '';
 
