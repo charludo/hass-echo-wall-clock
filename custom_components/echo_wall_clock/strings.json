@@ -27,8 +27,8 @@
       }
     },
     "progress": {
-      "scan": "Looking for clocks in pairing mode…",
-      "pair": "Pairing…"
+      "scan": "Looking for clocks in pairing mode...",
+      "pair": "Pairing..."
     },
     "error": {
       "none_found": "No clock in pairing mode was found. Check that it's in pairing mode and close by, then try again.",
@@ -39,7 +39,7 @@
       "already_configured": "This clock is already set up.",
       "no_bluetooth_sockets": "This Python can't open Bluetooth sockets (built without Bluetooth support).",
       "no_bluez": "BlueZ isn't reachable over the system D-Bus.",
-      "bluez_access_denied": "BlueZ refused Home Assistant access. In a container, mount the host's D-Bus (-v /run/dbus:/run/dbus:ro); with Home Assistant Core, allow its user to talk to org.bluez in the D-Bus policy.",
+      "bluez_access_denied": "BlueZ refused Home Assistant access. In a container, mount the host's D-Bus (-v /run/dbus:/run/dbus:ro). With Home Assistant Core, allow its user to talk to org.bluez in the D-Bus policy.",
       "no_adapter": "No powered Bluetooth adapter found."
     }
   },
