@@ -120,7 +120,7 @@ Options provided:
 - **Timer helpers** (`timer.*`): If the config option is enabled, these helpers are mirrored on the Wall Clock.
 - **Voice timers** ("set a timer for 5 minutes" through Assist): the same, including adding or removing time.
   Timers with a conversation command are left out.
-  Home Assistant only tells the satellite about these, so the integration listens in on Home Assistant's internal timer handling (see [Limitations](#-limitations)).
+  Home Assistant only tells the satellite about these, so the integration listens in on Home Assistant's internal timer handling.
 - **Which ones**: if the clock's device has an area, only timers from that area (the helper's own area, or the satellite's) and timers without any area.
   Without an area, all timers.
 - **When one finishes**, it is gone from Home Assistant at once, but the clock rings for **Ring for** like any due alert. `cancel_alert` stops it earlier.
