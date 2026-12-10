@@ -22,9 +22,9 @@
 
 <!-- ha-marketplace:exclude-end -->
 
-I appear two be one of the only people on the planet who actually *likes* the Echo Wall Clock, judging by how quickly it got discontinued in 2019.
-I've owned it since it was originally launched, and used it uncountable times each day since, both as a "normal" clock to tell the time, and to quickly glance a look at the state of my timer(s).
-Due to obvious reasons (privacy concerns with the Alexa ecosystem, Home Assistant just simply being better in every meaningful way,...), I got rid of my Alexa Echo ~~wiretaps~~ voice assistants earlier this year, and migrated fully to Home Assistant's voice assistants.
+I appear to be one of the only people on the planet who actually *likes* the Echo Wall Clock, judging by how quickly it got discontinued in 2019.
+I've owned it since it was originally launched, and used it uncountable times each day since, both as a "normal" clock to tell the time, and to quickly glance at the state of my timer(s).
+For obvious reasons (privacy concerns with the Alexa ecosystem, Home Assistant just simply being better in every meaningful way,...), I got rid of my Alexa Echo ~~wiretaps~~ voice assistants earlier this year, and migrated fully to Home Assistant's voice assistants.
 
 Fully, except for the Echo Wall Clock, which lay dead and unused. Until now!
 
@@ -34,12 +34,12 @@ That includes:
 
 - The clock shows the correct time and is updated by Home Assistant regularly.
 - The notification LED can be turned on/off at will.
-- The LED ring shows Timers (yes, plural!), which are indicated exactly like they are with an Echo connected to it.
+- The LED ring shows timers (yes, plural!), which are indicated exactly like they are with an Echo connected to it.
 - The usual flashing animation for ringing timers/reminders plays.
 - Battery life is, as far as I've observed, the same as before.
 
 The only limitation is that you need to connect it via Bluetooth "Classic", as the Wall Clock does not support Bluetooth LE.
-Home Assistants default Bluetooth integration on the other hand *only* supports Bluetooth LE.
+Home Assistant's default Bluetooth integration on the other hand *only* supports Bluetooth LE.
 This integration therefore also handles that side of things.
 It's fully compatible with the default integration, just make sure that your Bluetooth chip also supports non-LE (which, in all likelihood, it does).
 
@@ -71,7 +71,7 @@ Do with that as you will. Lucky us, in any case.
 - **Classic Bluetooth through BlueZ**: The clock isn't Bluetooth LE, so Home Assistant's own Bluetooth stack can't reach it. The integration talks to BlueZ over the system D-Bus and needs a Python built with Bluetooth sockets.
 - **A powered Bluetooth adapter within range of the clock**: A few metres through walls should work. It can be the same one Home Assistant's own Bluetooth integration uses.
 - **`CAP_NET_RAW` for Home Assistant**: To put the idle link into power saving mode. Without it everything works, but the clock's batteries last about a week instead of months (a [repair](#-repairs) will inform you if this is the case).
-- **The clock disconnected from its Echo**: Remove it in the Alexa app or just chugg the ~~stupid spyware~~ Echo into the garbage.
+- **The clock disconnected from its Echo**: Remove it in the Alexa app or just chuck the ~~stupid spyware~~ Echo into the garbage.
 
 #### By installation type
 
@@ -103,13 +103,13 @@ Requires Home Assistant 2026.11 or newer.
 
 **Settings** -> **Devices & services** -> **Add integration** -> **Echo Wall Clock**.
 Choose your Bluetooth adapter (if you have multiple).
-A clock the adapter has already paired with (e.g. repairing) is offered directly, otherwise put the clock into pairing mode, and Home Assistant looks for it for 20 seconds, pairs and adds it.
+A clock the adapter has already paired with (e.g. re-pairing) is offered directly, otherwise put the clock into pairing mode, and Home Assistant looks for it for 20 seconds, pairs and adds it.
 
 Options provided:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| **Ring for** | 600 s (10 to 3600) | How long a due alert is left ringing before it's cancelled for automatically. |
+| **Ring for** | 600 s (10 to 3600) | How long a due alert is left ringing before it's cancelled automatically. |
 | **Show timer helpers** | on | Running `timer.*` helpers appear on the clock. |
 | **Show voice timers** | on | Timers set by voice through Assist appear on the clock. |
 
@@ -122,7 +122,7 @@ Options provided:
   Timers with a conversation command are left out.
   Home Assistant only tells the satellite about these, so the integration listens in on Home Assistant's internal timer handling (see [Limitations](#-limitations)).
 - **Which ones**: if the clock's device has an area, only timers from that area (the helper's own area, or the satellite's) and timers without any area.
-  Without an area, all of timers.
+  Without an area, all timers.
 - **When one finishes**, it is gone from Home Assistant at once, but the clock rings for **Ring for** like any due alert. `cancel_alert` stops it earlier.
 - They are alerts like any other, with the IDs `timer:<entity id>` and `voice:<timer id>`.
 
