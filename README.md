@@ -49,7 +49,7 @@ It's fully compatible with the default integration, just make sure that your Blu
 
 Here's a short demo video.
 
-[Demo Video](https://github.com/charludo/hass-echo-wall-clock/raw/main/assets/demo.mp4)
+[Demo Video](https://github.com/user-attachments/assets/7a2c04bc-c30a-4d38-ab48-d174790eb46c)
 
 &#160;
 
