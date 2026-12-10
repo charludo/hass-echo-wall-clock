@@ -86,6 +86,8 @@ Do with that as you will. Lucky us, in any case.
 
 &#160;
 
+<!-- ha-marketplace:exclude-start -->
+
 ### 📦 Installation
 
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=charludo&repository=hass-echo-wall-clock&category=integration)
@@ -98,6 +100,8 @@ Requires Home Assistant 2026.11 or newer.
 1. Add the integration: [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=echo_wall_clock)
 
 &#160;
+
+<!-- ha-marketplace:exclude-end -->
 
 ### ⚙️ Configuration
 
